@@ -27,6 +27,7 @@ int main(void)
 #include "mbedtls/ssl.h"
 #include "mbedtls/error.h"
 #include "test/certs.h"
+#include "ssl_program_utils.h"
 
 #include <string.h>
 
@@ -37,22 +38,11 @@ int main(void)
 #define DEBUG_LEVEL 1
 
 
-static void my_debug(void *ctx, int level,
-                     const char *file, int line,
-                     const char *str)
-{
-    ((void) level);
-
-    mbedtls_fprintf((FILE *) ctx, "%s:%04d: %s", file, line, str);
-    fflush((FILE *) ctx);
-}
-
 int main(void)
 {
     int ret = 1, len;
     int exit_code = MBEDTLS_EXIT_FAILURE;
     mbedtls_net_context server_fd;
-    uint32_t flags;
     unsigned char buf[1024];
 
     mbedtls_ssl_context ssl;
@@ -71,10 +61,7 @@ int main(void)
     mbedtls_ssl_config_init(&conf);
     mbedtls_x509_crt_init(&cacert);
 
-    psa_status_t status = psa_crypto_init();
-    if (status != PSA_SUCCESS) {
-        mbedtls_fprintf(stderr, "Failed to initialize PSA Crypto implementation: %d\n",
-                        (int) status);
+    if (ssl_program_psa_crypto_init() != 0) {
         goto exit;
     }
 
@@ -87,18 +74,10 @@ int main(void)
     /*
      * 0. Initialize certificates
      */
-    mbedtls_printf("  . Loading the CA root certificate ...");
-    fflush(stdout);
-
-    ret = mbedtls_x509_crt_parse(&cacert, (const unsigned char *) mbedtls_test_cas_pem,
-                                 mbedtls_test_cas_pem_len);
+    ret = ssl_program_load_test_ca_cert(&cacert);
     if (ret < 0) {
-        mbedtls_printf(" failed\n  !  mbedtls_x509_crt_parse returned -0x%x\n\n",
-                       (unsigned int) -ret);
         goto exit;
     }
-
-    mbedtls_printf(" ok (%d skipped)\n", ret);
 
     /*
      * 1. Start the connection
@@ -134,7 +113,7 @@ int main(void)
      * but makes interop easier in this simplified example */
     mbedtls_ssl_conf_authmode(&conf, MBEDTLS_SSL_VERIFY_OPTIONAL);
     mbedtls_ssl_conf_ca_chain(&conf, &cacert, NULL);
-    mbedtls_ssl_conf_dbg(&conf, my_debug, stdout);
+    mbedtls_ssl_conf_dbg(&conf, ssl_program_debug, stdout);
 
     if ((ret = mbedtls_ssl_setup(&ssl, &conf)) != 0) {
         mbedtls_printf(" failed\n  ! mbedtls_ssl_setup returned %d\n\n", ret);
@@ -154,12 +133,10 @@ int main(void)
     mbedtls_printf("  . Performing the SSL/TLS handshake...");
     fflush(stdout);
 
-    while ((ret = mbedtls_ssl_handshake(&ssl)) != 0) {
-        if (ret != MBEDTLS_ERR_SSL_WANT_READ && ret != MBEDTLS_ERR_SSL_WANT_WRITE) {
-            mbedtls_printf(" failed\n  ! mbedtls_ssl_handshake returned -0x%x\n\n",
-                           (unsigned int) -ret);
-            goto exit;
-        }
+    if ((ret = ssl_program_do_handshake(&ssl)) != 0) {
+        mbedtls_printf(" failed\n  ! mbedtls_ssl_handshake returned -0x%x\n\n",
+                       (unsigned int) -ret);
+        goto exit;
     }
 
     mbedtls_printf(" ok\n");
@@ -167,24 +144,7 @@ int main(void)
     /*
      * 5. Verify the server certificate
      */
-    mbedtls_printf("  . Verifying peer X.509 certificate...");
-
-    /* In real life, we probably want to bail out when ret != 0 */
-    if ((flags = mbedtls_ssl_get_verify_result(&ssl)) != 0) {
-#if !defined(MBEDTLS_X509_REMOVE_INFO)
-        char vrfy_buf[512];
-#endif
-
-        mbedtls_printf(" failed\n");
-
-#if !defined(MBEDTLS_X509_REMOVE_INFO)
-        mbedtls_x509_crt_verify_info(vrfy_buf, sizeof(vrfy_buf), "  ! ", flags);
-
-        mbedtls_printf("%s\n", vrfy_buf);
-#endif
-    } else {
-        mbedtls_printf(" ok\n");
-    }
+    ssl_program_print_verify_result(&ssl);
 
     /*
      * 3. Write the GET request
@@ -248,13 +208,9 @@ int main(void)
 
 exit:
 
-#ifdef MBEDTLS_ERROR_C
     if (exit_code != MBEDTLS_EXIT_SUCCESS) {
-        char error_buf[100];
-        mbedtls_strerror(ret, error_buf, 100);
-        mbedtls_printf("Last error was: %d - %s\n\n", ret, error_buf);
+        ssl_program_print_last_error(ret);
     }
-#endif
 
     mbedtls_net_free(&server_fd);
     mbedtls_x509_crt_free(&cacert);

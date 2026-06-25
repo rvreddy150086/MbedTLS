@@ -39,6 +39,7 @@ int main(void)
 #include "mbedtls/net_sockets.h"
 #include "mbedtls/error.h"
 #include "test/certs.h"
+#include "ssl_program_utils.h"
 
 #if defined(MBEDTLS_SSL_CACHE_C)
 #include "mbedtls/ssl_cache.h"
@@ -122,12 +123,10 @@ static void *handle_ssl_connection(void *data)
     mbedtls_printf("  [ #%ld ]  Performing the SSL/TLS handshake\n", thread_id);
     fflush(stdout);
 
-    while ((ret = mbedtls_ssl_handshake(&ssl)) != 0) {
-        if (ret != MBEDTLS_ERR_SSL_WANT_READ && ret != MBEDTLS_ERR_SSL_WANT_WRITE) {
-            mbedtls_printf("  [ #%ld ]  failed: mbedtls_ssl_handshake returned -0x%04x\n",
-                           thread_id, (unsigned int) -ret);
-            goto thread_exit;
-        }
+    if ((ret = ssl_program_do_handshake(&ssl)) != 0) {
+        mbedtls_printf("  [ #%ld ]  failed: mbedtls_ssl_handshake returned -0x%04x\n",
+                       thread_id, (unsigned int) -ret);
+        goto thread_exit;
     }
 
     mbedtls_printf("  [ #%ld ]  ok\n", thread_id);
@@ -222,14 +221,9 @@ static void *handle_ssl_connection(void *data)
 
 thread_exit:
 
-#ifdef MBEDTLS_ERROR_C
     if (ret != 0) {
-        char error_buf[100];
-        mbedtls_strerror(ret, error_buf, 100);
-        mbedtls_printf("  [ #%ld ]  Last error was: -0x%04x - %s\n\n",
-                       thread_id, (unsigned int) -ret, error_buf);
+        ssl_program_print_last_error(ret);
     }
-#endif
 
     mbedtls_net_free(client_fd);
     mbedtls_ssl_free(&ssl);
@@ -314,10 +308,7 @@ int main(void)
 
     base_info.config = &conf;
 
-    psa_status_t status = psa_crypto_init();
-    if (status != PSA_SUCCESS) {
-        mbedtls_fprintf(stderr, "Failed to initialize PSA Crypto implementation: %d\n",
-                        (int) status);
+    if (ssl_program_psa_crypto_init() != 0) {
         ret = MBEDTLS_ERR_SSL_HW_ACCEL_FAILED;
         goto exit;
     }
@@ -332,37 +323,24 @@ int main(void)
     /*
      * 1b. Load the certificates and private RSA key
      */
-    mbedtls_printf("\n  . Loading the server cert. and key...");
-    fflush(stdout);
 
     /*
      * This demonstration program uses embedded test certificates.
      * Instead, you may want to use mbedtls_x509_crt_parse_file() to read the
      * server and CA certificates, as well as mbedtls_pk_parse_keyfile().
      */
-    ret = mbedtls_x509_crt_parse(&srvcert, (const unsigned char *) mbedtls_test_srv_crt,
-                                 mbedtls_test_srv_crt_len);
+    mbedtls_pk_init(&pkey);
+    ret = ssl_program_load_test_srv_creds(&srvcert, &pkey);
     if (ret != 0) {
-        mbedtls_printf(" failed\n  !  mbedtls_x509_crt_parse returned %d\n\n", ret);
         goto exit;
     }
-
+    /* Also load CA chain separately for conf */
     ret = mbedtls_x509_crt_parse(&cachain, (const unsigned char *) mbedtls_test_cas_pem,
                                  mbedtls_test_cas_pem_len);
     if (ret != 0) {
         mbedtls_printf(" failed\n  !  mbedtls_x509_crt_parse returned %d\n\n", ret);
         goto exit;
     }
-
-    mbedtls_pk_init(&pkey);
-    ret =  mbedtls_pk_parse_key(&pkey, (const unsigned char *) mbedtls_test_srv_key,
-                                mbedtls_test_srv_key_len, NULL, 0);
-    if (ret != 0) {
-        mbedtls_printf(" failed\n  !  mbedtls_pk_parse_key returned %d\n\n", ret);
-        goto exit;
-    }
-
-    mbedtls_printf(" ok\n");
 
     /*
      * 1c. Prepare SSL configuration
@@ -411,14 +389,7 @@ int main(void)
     mbedtls_printf(" ok\n");
 
 reset:
-#ifdef MBEDTLS_ERROR_C
-    if (ret != 0) {
-        char error_buf[100];
-        mbedtls_strerror(ret, error_buf, 100);
-        mbedtls_printf("  [ main ]  Last error was: -0x%04x - %s\n", (unsigned int) -ret,
-                       error_buf);
-    }
-#endif
+    ssl_program_print_last_error(ret);
 
     /*
      * 3. Wait until a client connects

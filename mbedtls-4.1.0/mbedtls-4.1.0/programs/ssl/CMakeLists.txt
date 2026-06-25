@@ -30,6 +30,15 @@ if(GEN_FILES)
         PROPERTIES GENERATED TRUE)
 endif()
 
+set(program_utils_executables
+    dtls_client
+    dtls_server
+    ssl_client1
+    ssl_fork_server
+    ssl_mail_client
+    ssl_server
+)
+
 foreach(exe IN LISTS executables)
     set(extra_sources "")
     if(exe STREQUAL "ssl_client2" OR exe STREQUAL "ssl_server2")
@@ -37,6 +46,9 @@ foreach(exe IN LISTS executables)
             ssl_test_lib.c
             ${MBEDTLS_FRAMEWORK_DIR}/tests/programs/query_config.h
             ${CMAKE_CURRENT_BINARY_DIR}/../test/query_config.c)
+    endif()
+    if(exe IN_LIST program_utils_executables)
+        list(APPEND extra_sources ssl_program_utils.c)
     endif()
     add_executable(${exe}
         ${exe}.c
@@ -58,6 +70,7 @@ endforeach()
 if(THREADS_FOUND)
     add_executable(ssl_pthread_server
         ssl_pthread_server.c
+        ssl_program_utils.c
         $<TARGET_OBJECTS:mbedtls_test>
         $<TARGET_OBJECTS:mbedtls_test_helpers>)
     set_base_compile_options(ssl_pthread_server)

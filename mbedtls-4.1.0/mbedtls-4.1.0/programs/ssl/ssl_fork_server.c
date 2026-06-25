@@ -32,6 +32,7 @@ int main(void)
 #include "mbedtls/ssl.h"
 #include "mbedtls/net_sockets.h"
 #include "mbedtls/timing.h"
+#include "ssl_program_utils.h"
 
 #include <string.h>
 #include <signal.h>
@@ -47,16 +48,6 @@ int main(void)
 
 #define DEBUG_LEVEL 0
 
-
-static void my_debug(void *ctx, int level,
-                     const char *file, int line,
-                     const char *str)
-{
-    ((void) level);
-
-    mbedtls_fprintf((FILE *) ctx, "%s:%04d: %s", file, line, str);
-    fflush((FILE *) ctx);
-}
 
 int main(void)
 {
@@ -77,10 +68,7 @@ int main(void)
     mbedtls_pk_init(&pkey);
     mbedtls_x509_crt_init(&srvcert);
 
-    psa_status_t status = psa_crypto_init();
-    if (status != PSA_SUCCESS) {
-        mbedtls_fprintf(stderr, "Failed to initialize PSA Crypto implementation: %d\n",
-                        (int) status);
+    if (ssl_program_psa_crypto_init() != 0) {
         goto exit;
     }
 
@@ -97,36 +85,15 @@ int main(void)
     /*
      * 1. Load the certificates and private RSA key
      */
-    mbedtls_printf("  . Loading the server cert. and key...");
-    fflush(stdout);
-
     /*
      * This demonstration program uses embedded test certificates.
      * Instead, you may want to use mbedtls_x509_crt_parse_file() to read the
      * server and CA certificates, as well as mbedtls_pk_parse_keyfile().
      */
-    ret = mbedtls_x509_crt_parse(&srvcert, (const unsigned char *) mbedtls_test_srv_crt,
-                                 mbedtls_test_srv_crt_len);
+    ret = ssl_program_load_test_srv_creds(&srvcert, &pkey);
     if (ret != 0) {
-        mbedtls_printf(" failed!  mbedtls_x509_crt_parse returned %d\n\n", ret);
         goto exit;
     }
-
-    ret = mbedtls_x509_crt_parse(&srvcert, (const unsigned char *) mbedtls_test_cas_pem,
-                                 mbedtls_test_cas_pem_len);
-    if (ret != 0) {
-        mbedtls_printf(" failed!  mbedtls_x509_crt_parse returned %d\n\n", ret);
-        goto exit;
-    }
-
-    ret =  mbedtls_pk_parse_key(&pkey, (const unsigned char *) mbedtls_test_srv_key,
-                                mbedtls_test_srv_key_len, NULL, 0);
-    if (ret != 0) {
-        mbedtls_printf(" failed!  mbedtls_pk_parse_key returned %d\n\n", ret);
-        goto exit;
-    }
-
-    mbedtls_printf(" ok\n");
 
     /*
      * 1b. Prepare SSL configuration
@@ -142,7 +109,7 @@ int main(void)
         goto exit;
     }
 
-    mbedtls_ssl_conf_dbg(&conf, my_debug, stdout);
+    mbedtls_ssl_conf_dbg(&conf, ssl_program_debug, stdout);
 
     mbedtls_ssl_conf_ca_chain(&conf, srvcert.next, NULL);
     if ((ret = mbedtls_ssl_conf_own_cert(&conf, &srvcert, &pkey)) != 0) {
@@ -230,13 +197,11 @@ int main(void)
         mbedtls_printf("pid %d: Performing the SSL/TLS handshake.\n", pid);
         fflush(stdout);
 
-        while ((ret = mbedtls_ssl_handshake(&ssl)) != 0) {
-            if (ret != MBEDTLS_ERR_SSL_WANT_READ && ret != MBEDTLS_ERR_SSL_WANT_WRITE) {
-                mbedtls_printf(
-                    "pid %d: SSL handshake failed!  mbedtls_ssl_handshake returned %d\n\n",
-                    pid, ret);
-                goto exit;
-            }
+        if ((ret = ssl_program_do_handshake(&ssl)) != 0) {
+            mbedtls_printf(
+                "pid %d: SSL handshake failed!  mbedtls_ssl_handshake returned %d\n\n",
+                pid, ret);
+            goto exit;
         }
 
         mbedtls_printf("pid %d: SSL handshake ok\n", pid);
