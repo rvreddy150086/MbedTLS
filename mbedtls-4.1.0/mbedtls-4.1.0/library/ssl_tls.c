@@ -7024,13 +7024,19 @@ static int ssl_remember_peer_crt_digest(mbedtls_ssl_context *ssl,
                          MBEDTLS_SSL_PEER_CERT_DIGEST_DFL_TYPE),
                      start, len,
                      ssl->session_negotiate->peer_cert_digest);
+    if (ret != 0) {
+        MBEDTLS_SSL_DEBUG_RET(1, "mbedtls_md", ret);
+        mbedtls_free(ssl->session_negotiate->peer_cert_digest);
+        ssl->session_negotiate->peer_cert_digest = NULL;
+        return ret;
+    }
 
     ssl->session_negotiate->peer_cert_digest_type =
         MBEDTLS_SSL_PEER_CERT_DIGEST_DFL_TYPE;
     ssl->session_negotiate->peer_cert_digest_len =
         MBEDTLS_SSL_PEER_CERT_DIGEST_DFL_LEN;
 
-    return ret;
+    return 0;
 }
 
 MBEDTLS_CHECK_RETURN_CRITICAL

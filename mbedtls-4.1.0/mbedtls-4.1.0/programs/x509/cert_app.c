@@ -408,7 +408,10 @@ usage:
         mbedtls_printf("%s\n", buf);
 #endif /* MBEDTLS_SSL_KEEP_PEER_CERTIFICATE */
 
-        mbedtls_ssl_close_notify(&ssl);
+        ret = mbedtls_ssl_close_notify(&ssl);
+        if (ret < 0) {
+            mbedtls_printf(" failed\n  ! mbedtls_ssl_close_notify returned %d\n\n", ret);
+        }
 
 ssl_exit:
         mbedtls_ssl_free(&ssl);

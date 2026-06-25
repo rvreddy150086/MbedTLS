@@ -3274,7 +3274,11 @@ reset:
 
     mbedtls_net_free(&client_fd);
 
-    mbedtls_ssl_session_reset(&ssl);
+    if ((ret = mbedtls_ssl_session_reset(&ssl)) != 0) {
+        mbedtls_printf(" failed\n  ! mbedtls_ssl_session_reset returned -0x%x\n\n",
+                       (unsigned int) -ret);
+        goto exit;
+    }
 
     /*
      * 3. Wait until a client connects

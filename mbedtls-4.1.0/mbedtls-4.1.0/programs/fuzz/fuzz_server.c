@@ -155,7 +155,9 @@ int LLVMFuzzerTestOneInput(const uint8_t *Data, size_t Size)
     biomemfuzz.Offset = 0;
     mbedtls_ssl_set_bio(&ssl, &biomemfuzz, dummy_send, fuzz_recv, NULL);
 
-    mbedtls_ssl_session_reset(&ssl);
+    if (mbedtls_ssl_session_reset(&ssl) != 0) {
+        goto exit;
+    }
     ret = mbedtls_ssl_handshake(&ssl);
     if (ret == 0) {
         //keep reading data from server until the end
