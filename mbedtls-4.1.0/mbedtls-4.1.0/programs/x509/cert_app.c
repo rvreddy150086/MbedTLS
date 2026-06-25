@@ -29,6 +29,7 @@ int main(void)
 #include "mbedtls/ssl.h"
 #include "mbedtls/x509.h"
 #include "mbedtls/debug.h"
+#include "ssl_program_utils.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -84,16 +85,6 @@ struct options {
     int permissive;             /* permissive parsing                   */
 } opt;
 
-static void my_debug(void *ctx, int level,
-                     const char *file, int line,
-                     const char *str)
-{
-    ((void) level);
-
-    mbedtls_fprintf((FILE *) ctx, "%s:%04d: %s", file, line, str);
-    fflush((FILE *) ctx);
-}
-
 static int my_verify(void *data, mbedtls_x509_crt *crt, int depth, uint32_t *flags)
 {
     char buf[1024];
@@ -143,10 +134,7 @@ int main(int argc, char *argv[])
     memset(&cacrl, 0, sizeof(mbedtls_x509_crl));
 #endif
 
-    psa_status_t status = psa_crypto_init();
-    if (status != PSA_SUCCESS) {
-        mbedtls_fprintf(stderr, "Failed to initialize PSA Crypto implementation: %d\n",
-                        (int) status);
+    if (ssl_program_psa_crypto_init() != 0) {
         goto exit;
     }
 
@@ -365,7 +353,7 @@ usage:
             mbedtls_ssl_conf_authmode(&conf, MBEDTLS_SSL_VERIFY_NONE);
         }
 
-        mbedtls_ssl_conf_dbg(&conf, my_debug, stdout);
+        mbedtls_ssl_conf_dbg(&conf, ssl_program_debug, stdout);
 
         if ((ret = mbedtls_ssl_setup(&ssl, &conf)) != 0) {
             mbedtls_printf(" failed\n  ! mbedtls_ssl_setup returned %d\n\n", ret);
@@ -382,11 +370,9 @@ usage:
         /*
          * 4. Handshake
          */
-        while ((ret = mbedtls_ssl_handshake(&ssl)) != 0) {
-            if (ret != MBEDTLS_ERR_SSL_WANT_READ && ret != MBEDTLS_ERR_SSL_WANT_WRITE) {
-                mbedtls_printf(" failed\n  ! mbedtls_ssl_handshake returned %d\n\n", ret);
-                goto ssl_exit;
-            }
+        if ((ret = ssl_program_do_handshake(&ssl)) != 0) {
+            mbedtls_printf(" failed\n  ! mbedtls_ssl_handshake returned %d\n\n", ret);
+            goto ssl_exit;
         }
 
         mbedtls_printf(" ok\n");

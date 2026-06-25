@@ -39,6 +39,7 @@ int main(void)
 #include "mbedtls/ssl.h"
 #include "test/certs.h"
 #include "mbedtls/x509.h"
+#include "ssl_program_utils.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -135,63 +136,27 @@ struct options {
     int force_ciphersuite[2];   /* protocol/ciphersuite to use, or all      */
 } opt;
 
-static void my_debug(void *ctx, int level,
-                     const char *file, int line,
-                     const char *str)
-{
-    ((void) level);
-
-    mbedtls_fprintf((FILE *) ctx, "%s:%04d: %s", file, line, str);
-    fflush((FILE *) ctx);
-}
-
 static int do_handshake(mbedtls_ssl_context *ssl)
 {
     int ret;
-    uint32_t flags;
     unsigned char buf[1024];
     memset(buf, 0, 1024);
 
-    /*
-     * 4. Handshake
-     */
     mbedtls_printf("  . Performing the SSL/TLS handshake...");
     fflush(stdout);
 
-    while ((ret = mbedtls_ssl_handshake(ssl)) != 0) {
-        if (ret != MBEDTLS_ERR_SSL_WANT_READ && ret != MBEDTLS_ERR_SSL_WANT_WRITE) {
+    if ((ret = ssl_program_do_handshake(ssl)) != 0) {
 #if defined(MBEDTLS_ERROR_C)
-            mbedtls_strerror(ret, (char *) buf, 1024);
+        mbedtls_strerror(ret, (char *) buf, 1024);
 #endif
-            mbedtls_printf(" failed\n  ! mbedtls_ssl_handshake returned %d: %s\n\n", ret, buf);
-            return -1;
-        }
+        mbedtls_printf(" failed\n  ! mbedtls_ssl_handshake returned %d: %s\n\n", ret, buf);
+        return -1;
     }
 
     mbedtls_printf(" ok\n    [ Ciphersuite is %s ]\n",
                    mbedtls_ssl_get_ciphersuite(ssl));
 
-    /*
-     * 5. Verify the server certificate
-     */
-    mbedtls_printf("  . Verifying peer X.509 certificate...");
-
-    /* In real life, we probably want to bail out when ret != 0 */
-    if ((flags = mbedtls_ssl_get_verify_result(ssl)) != 0) {
-#if !defined(MBEDTLS_X509_REMOVE_INFO)
-        char vrfy_buf[512];
-#endif
-
-        mbedtls_printf(" failed\n");
-
-#if !defined(MBEDTLS_X509_REMOVE_INFO)
-        mbedtls_x509_crt_verify_info(vrfy_buf, sizeof(vrfy_buf), "  ! ", flags);
-
-        mbedtls_printf("%s\n", vrfy_buf);
-#endif
-    } else {
-        mbedtls_printf(" ok\n");
-    }
+    ssl_program_print_verify_result(ssl);
 
 #if !defined(MBEDTLS_X509_REMOVE_INFO)
     mbedtls_printf("  . Peer certificate information    ...\n");
@@ -353,10 +318,7 @@ int main(int argc, char *argv[])
     mbedtls_x509_crt_init(&clicert);
     mbedtls_pk_init(&pkey);
 
-    psa_status_t status = psa_crypto_init();
-    if (status != PSA_SUCCESS) {
-        mbedtls_fprintf(stderr, "Failed to initialize PSA Crypto implementation: %d\n",
-                        (int) status);
+    if (ssl_program_psa_crypto_init() != 0) {
         goto exit;
     }
 
@@ -556,7 +518,7 @@ usage:
      * but makes interop easier in this simplified example */
     mbedtls_ssl_conf_authmode(&conf, MBEDTLS_SSL_VERIFY_OPTIONAL);
 
-    mbedtls_ssl_conf_dbg(&conf, my_debug, stdout);
+    mbedtls_ssl_conf_dbg(&conf, ssl_program_debug, stdout);
 
     if (opt.force_ciphersuite[0] != DFL_FORCE_CIPHER) {
         mbedtls_ssl_conf_ciphersuites(&conf, opt.force_ciphersuite);

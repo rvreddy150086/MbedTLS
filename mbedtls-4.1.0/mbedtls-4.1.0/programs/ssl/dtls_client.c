@@ -30,6 +30,7 @@ int main(void)
 #include "mbedtls/error.h"
 #include "mbedtls/timing.h"
 #include "test/certs.h"
+#include "ssl_program_utils.h"
 
 /* Uncomment out the following line to default to IPv4 and disable IPv6 */
 //#define FORCE_IPV4
@@ -51,21 +52,10 @@ int main(void)
 #define DEBUG_LEVEL 0
 
 
-static void my_debug(void *ctx, int level,
-                     const char *file, int line,
-                     const char *str)
-{
-    ((void) level);
-
-    mbedtls_fprintf((FILE *) ctx, "%s:%04d: %s", file, line, str);
-    fflush((FILE *) ctx);
-}
-
 int main(int argc, char *argv[])
 {
     int ret, len;
     mbedtls_net_context server_fd;
-    uint32_t flags;
     unsigned char buf[1024];
     int retry_left = MAX_RETRY;
 
@@ -89,10 +79,7 @@ int main(int argc, char *argv[])
     mbedtls_ssl_config_init(&conf);
     mbedtls_x509_crt_init(&cacert);
 
-    psa_status_t status = psa_crypto_init();
-    if (status != PSA_SUCCESS) {
-        mbedtls_fprintf(stderr, "Failed to initialize PSA Crypto implementation: %d\n",
-                        (int) status);
+    if (ssl_program_psa_crypto_init() != 0) {
         ret = MBEDTLS_ERR_SSL_HW_ACCEL_FAILED;
         goto exit;
     }
@@ -105,18 +92,10 @@ int main(int argc, char *argv[])
     /*
      * 0. Load certificates
      */
-    mbedtls_printf("  . Loading the CA root certificate ...");
-    fflush(stdout);
-
-    ret = mbedtls_x509_crt_parse(&cacert, (const unsigned char *) mbedtls_test_cas_pem,
-                                 mbedtls_test_cas_pem_len);
+    ret = ssl_program_load_test_ca_cert(&cacert);
     if (ret < 0) {
-        mbedtls_printf(" failed\n  !  mbedtls_x509_crt_parse returned -0x%x\n\n",
-                       (unsigned int) -ret);
         goto exit;
     }
-
-    mbedtls_printf(" ok (%d skipped)\n", ret);
 
     /*
      * 1. Start the connection
@@ -151,7 +130,7 @@ int main(int argc, char *argv[])
      * Production code should set a proper ca chain and use REQUIRED. */
     mbedtls_ssl_conf_authmode(&conf, MBEDTLS_SSL_VERIFY_OPTIONAL);
     mbedtls_ssl_conf_ca_chain(&conf, &cacert, NULL);
-    mbedtls_ssl_conf_dbg(&conf, my_debug, stdout);
+    mbedtls_ssl_conf_dbg(&conf, ssl_program_debug, stdout);
     mbedtls_ssl_conf_read_timeout(&conf, READ_TIMEOUT_MS);
 
     if ((ret = mbedtls_ssl_setup(&ssl, &conf)) != 0) {
@@ -194,26 +173,7 @@ int main(int argc, char *argv[])
     /*
      * 5. Verify the server certificate
      */
-    mbedtls_printf("  . Verifying peer X.509 certificate...");
-
-    /* In real life, we would have used MBEDTLS_SSL_VERIFY_REQUIRED so that the
-     * handshake would not succeed if the peer's cert is bad.  Even if we used
-     * MBEDTLS_SSL_VERIFY_OPTIONAL, we would bail out here if ret != 0 */
-    if ((flags = mbedtls_ssl_get_verify_result(&ssl)) != 0) {
-#if !defined(MBEDTLS_X509_REMOVE_INFO)
-        char vrfy_buf[512];
-#endif
-
-        mbedtls_printf(" failed\n");
-
-#if !defined(MBEDTLS_X509_REMOVE_INFO)
-        mbedtls_x509_crt_verify_info(vrfy_buf, sizeof(vrfy_buf), "  ! ", flags);
-
-        mbedtls_printf("%s\n", vrfy_buf);
-#endif
-    } else {
-        mbedtls_printf(" ok\n");
-    }
+    ssl_program_print_verify_result(&ssl);
 
     /*
      * 6. Write the echo request
@@ -292,13 +252,7 @@ close_notify:
      */
 exit:
 
-#ifdef MBEDTLS_ERROR_C
-    if (ret != 0) {
-        char error_buf[100];
-        mbedtls_strerror(ret, error_buf, 100);
-        mbedtls_printf("Last error was: %d - %s\n\n", ret, error_buf);
-    }
-#endif
+    ssl_program_print_last_error(ret);
 
     mbedtls_net_free(&server_fd);
     mbedtls_x509_crt_free(&cacert);
