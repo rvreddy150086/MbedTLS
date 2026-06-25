@@ -763,6 +763,10 @@ usage:
         goto exit;
     }
     ret = write_ssl_data(&ssl, buf, len);
+    if (ret < 0) {
+        mbedtls_printf(" failed\n  ! write_ssl_data returned %d\n\n", ret);
+        goto exit;
+    }
 
     len = sprintf((char *) buf, "\r\n.\r\n");
     ret = write_ssl_and_get_response(&ssl, buf, len);
@@ -773,7 +777,10 @@ usage:
 
     mbedtls_printf(" ok\n");
 
-    mbedtls_ssl_close_notify(&ssl);
+    ret = mbedtls_ssl_close_notify(&ssl);
+    if (ret < 0) {
+        mbedtls_printf(" failed\n  ! mbedtls_ssl_close_notify returned %d\n\n", ret);
+    }
 
     exit_code = MBEDTLS_EXIT_SUCCESS;
 

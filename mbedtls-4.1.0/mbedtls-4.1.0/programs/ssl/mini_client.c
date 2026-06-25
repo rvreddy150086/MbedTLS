@@ -235,7 +235,10 @@ int main(void)
         goto exit;
     }
 
-    mbedtls_ssl_close_notify(&ssl);
+    ret = mbedtls_ssl_close_notify(&ssl);
+    if (ret < 0) {
+        goto exit;
+    }
 
 exit:
     mbedtls_net_free(&server_fd);

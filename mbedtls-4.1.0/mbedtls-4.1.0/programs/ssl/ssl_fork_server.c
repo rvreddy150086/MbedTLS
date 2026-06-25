@@ -317,7 +317,10 @@ int main(void)
             mbedtls_net_usleep(1000000);
         }
 
-        mbedtls_ssl_close_notify(&ssl);
+        ret = mbedtls_ssl_close_notify(&ssl);
+        if (ret < 0) {
+            mbedtls_printf("pid %d: mbedtls_ssl_close_notify returned %d\n", pid, ret);
+        }
         mbedtls_printf("pid %d: shutting down\n", pid);
         fflush(stdout);
         goto exit;
