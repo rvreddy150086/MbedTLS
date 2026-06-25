@@ -182,8 +182,13 @@ static void *handle_ssl_connection(void *data)
     mbedtls_printf("  [ #%ld ]  > Write to client:\n", thread_id);
     fflush(stdout);
 
-    len = sprintf((char *) buf, HTTP_RESPONSE,
-                  mbedtls_ssl_get_ciphersuite(&ssl));
+    len = mbedtls_snprintf((char *) buf, sizeof(buf), HTTP_RESPONSE,
+                           mbedtls_ssl_get_ciphersuite(&ssl));
+    if (len < 0 || (size_t) len >= sizeof(buf)) {
+        mbedtls_printf("  [ #%ld ]  failed: snprintf error or truncated output\n",
+                       thread_id);
+        goto thread_exit;
+    }
 
     while ((ret = mbedtls_ssl_write(&ssl, buf, len)) <= 0) {
         if (ret == MBEDTLS_ERR_NET_CONN_RESET) {

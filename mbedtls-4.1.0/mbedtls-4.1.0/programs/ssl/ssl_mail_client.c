@@ -552,9 +552,7 @@ usage:
         goto exit;
     }
 
-    /* OPTIONAL is not optimal for security,
-     * but makes interop easier in this simplified example */
-    mbedtls_ssl_conf_authmode(&conf, MBEDTLS_SSL_VERIFY_OPTIONAL);
+    mbedtls_ssl_conf_authmode(&conf, MBEDTLS_SSL_VERIFY_REQUIRED);
 
     mbedtls_ssl_conf_dbg(&conf, my_debug, stdout);
 
@@ -601,8 +599,13 @@ usage:
         mbedtls_printf("  > Write EHLO to server:");
         fflush(stdout);
 
-        gethostname(hostname, 32);
-        len = sprintf((char *) buf, "EHLO %s\r\n", hostname);
+        gethostname(hostname, sizeof(hostname));
+        hostname[sizeof(hostname) - 1] = '\0';
+        len = mbedtls_snprintf((char *) buf, sizeof(buf), "EHLO %s\r\n", hostname);
+        if (len < 0 || (size_t) len >= sizeof(buf)) {
+            mbedtls_printf(" failed\n  ! mbedtls_snprintf encountered error or truncated output\n\n");
+            goto exit;
+        }
         ret = write_ssl_and_get_response(&ssl, buf, len);
         if (ret < 200 || ret > 299) {
             mbedtls_printf(" failed\n  ! server responded with %d\n\n", ret);
@@ -623,8 +626,9 @@ usage:
         mbedtls_printf("  > Write EHLO to server:");
         fflush(stdout);
 
-        gethostname(hostname, 32);
-        len = sprintf((char *) buf, "EHLO %s\r\n", hostname);
+        gethostname(hostname, sizeof(hostname));
+        hostname[sizeof(hostname) - 1] = '\0';
+        len = mbedtls_snprintf((char *) buf, sizeof(buf), "EHLO %s\r\n", hostname);
         ret = write_and_get_response(&server_fd, buf, len);
         if (ret < 200 || ret > 299) {
             mbedtls_printf(" failed\n  ! server responded with %d\n\n", ret);
@@ -636,8 +640,13 @@ usage:
         mbedtls_printf("  > Write STARTTLS to server:");
         fflush(stdout);
 
-        gethostname(hostname, 32);
-        len = sprintf((char *) buf, "STARTTLS\r\n");
+        gethostname(hostname, sizeof(hostname));
+        hostname[sizeof(hostname) - 1] = '\0';
+        len = mbedtls_snprintf((char *) buf, sizeof(buf), "STARTTLS\r\n");
+        if (len < 0 || (size_t) len >= sizeof(buf)) {
+            mbedtls_printf(" failed\n  ! mbedtls_snprintf encountered error or truncated output\n\n");
+            goto exit;
+        }
         ret = write_and_get_response(&server_fd, buf, len);
         if (ret < 200 || ret > 299) {
             mbedtls_printf(" failed\n  ! server responded with %d\n\n", ret);
@@ -656,7 +665,11 @@ usage:
         mbedtls_printf("  > Write AUTH LOGIN to server:");
         fflush(stdout);
 
-        len = sprintf((char *) buf, "AUTH LOGIN\r\n");
+        len = mbedtls_snprintf((char *) buf, sizeof(buf), "AUTH LOGIN\r\n");
+        if (len < 0 || (size_t) len >= sizeof(buf)) {
+            mbedtls_printf(" failed\n  ! mbedtls_snprintf encountered error or truncated output\n\n");
+            goto exit;
+        }
         ret = write_ssl_and_get_response(&ssl, buf, len);
         if (ret < 200 || ret > 399) {
             mbedtls_printf(" failed\n  ! server responded with %d\n\n", ret);
@@ -675,7 +688,11 @@ usage:
             mbedtls_printf(" failed\n  ! mbedtls_base64_encode returned %d\n\n", ret);
             goto exit;
         }
-        len = sprintf((char *) buf, "%s\r\n", base);
+        len = mbedtls_snprintf((char *) buf, sizeof(buf), "%s\r\n", base);
+        if (len < 0 || (size_t) len >= sizeof(buf)) {
+            mbedtls_printf(" failed\n  ! mbedtls_snprintf encountered error or truncated output\n\n");
+            goto exit;
+        }
         ret = write_ssl_and_get_response(&ssl, buf, len);
         if (ret < 300 || ret > 399) {
             mbedtls_printf(" failed\n  ! server responded with %d\n\n", ret);
@@ -684,7 +701,7 @@ usage:
 
         mbedtls_printf(" ok\n");
 
-        mbedtls_printf("  > Write password to server: %s", opt.user_pwd);
+        mbedtls_printf("  > Write password to server: ****");
         fflush(stdout);
 
         ret = mbedtls_base64_encode(base, sizeof(base), &n, (const unsigned char *) opt.user_pwd,
@@ -694,7 +711,11 @@ usage:
             mbedtls_printf(" failed\n  ! mbedtls_base64_encode returned %d\n\n", ret);
             goto exit;
         }
-        len = sprintf((char *) buf, "%s\r\n", base);
+        len = mbedtls_snprintf((char *) buf, sizeof(buf), "%s\r\n", base);
+        if (len < 0 || (size_t) len >= sizeof(buf)) {
+            mbedtls_printf(" failed\n  ! mbedtls_snprintf encountered error or truncated output\n\n");
+            goto exit;
+        }
         ret = write_ssl_and_get_response(&ssl, buf, len);
         if (ret < 200 || ret > 399) {
             mbedtls_printf(" failed\n  ! server responded with %d\n\n", ret);
@@ -740,7 +761,11 @@ usage:
     mbedtls_printf("  > Write DATA to server:");
     fflush(stdout);
 
-    len = sprintf((char *) buf, "DATA\r\n");
+    len = mbedtls_snprintf((char *) buf, sizeof(buf), "DATA\r\n");
+    if (len < 0 || (size_t) len >= sizeof(buf)) {
+        mbedtls_printf(" failed\n  ! mbedtls_snprintf encountered error or truncated output\n\n");
+        goto exit;
+    }
     ret = write_ssl_and_get_response(&ssl, buf, len);
     if (ret < 300 || ret > 399) {
         mbedtls_printf(" failed\n  ! server responded with %d\n\n", ret);
@@ -764,7 +789,11 @@ usage:
     }
     ret = write_ssl_data(&ssl, buf, len);
 
-    len = sprintf((char *) buf, "\r\n.\r\n");
+    len = mbedtls_snprintf((char *) buf, sizeof(buf), "\r\n.\r\n");
+    if (len < 0 || (size_t) len >= sizeof(buf)) {
+        mbedtls_printf(" failed\n  ! mbedtls_snprintf encountered error or truncated output\n\n");
+        goto exit;
+    }
     ret = write_ssl_and_get_response(&ssl, buf, len);
     if (ret < 200 || ret > 299) {
         mbedtls_printf(" failed\n  ! server responded with %d\n\n", ret);

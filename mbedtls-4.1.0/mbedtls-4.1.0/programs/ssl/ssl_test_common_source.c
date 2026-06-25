@@ -44,9 +44,11 @@ static void nss_keylog_export(void *p_expkey,
                               const unsigned char server_random[32],
                               mbedtls_tls_prf_types tls_prf_type)
 {
-    char nss_keylog_line[200];
+    char nss_keylog_line[512];
     size_t const client_random_len = 32;
     size_t len = 0;
+    size_t remaining;
+    int written;
     size_t j;
 
     /* We're only interested in the TLS 1.2 master secret */
@@ -58,22 +60,47 @@ static void nss_keylog_export(void *p_expkey,
     ((void) server_random);
     ((void) tls_prf_type);
 
-    len += sprintf(nss_keylog_line + len,
-                   "%s", "CLIENT_RANDOM ");
+    remaining = sizeof(nss_keylog_line) - len;
+    written = mbedtls_snprintf(nss_keylog_line + len, remaining,
+                           "%s", "CLIENT_RANDOM ");
+    if (written < 0 || (size_t) written >= remaining) {
+        return;
+    }
+    len += written;
 
     for (j = 0; j < client_random_len; j++) {
-        len += sprintf(nss_keylog_line + len,
-                       "%02x", client_random[j]);
+        remaining = sizeof(nss_keylog_line) - len;
+        written = mbedtls_snprintf(nss_keylog_line + len, remaining,
+                               "%02x", client_random[j]);
+        if (written < 0 || (size_t) written >= remaining) {
+            return;
+        }
+        len += written;
     }
 
-    len += sprintf(nss_keylog_line + len, " ");
+    remaining = sizeof(nss_keylog_line) - len;
+    written = mbedtls_snprintf(nss_keylog_line + len, remaining, " ");
+    if (written < 0 || (size_t) written >= remaining) {
+        return;
+    }
+    len += written;
 
     for (j = 0; j < secret_len; j++) {
-        len += sprintf(nss_keylog_line + len,
-                       "%02x", secret[j]);
+        remaining = sizeof(nss_keylog_line) - len;
+        written = mbedtls_snprintf(nss_keylog_line + len, remaining,
+                               "%02x", secret[j]);
+        if (written < 0 || (size_t) written >= remaining) {
+            return;
+        }
+        len += written;
     }
 
-    len += sprintf(nss_keylog_line + len, "\n");
+    remaining = sizeof(nss_keylog_line) - len;
+    written = mbedtls_snprintf(nss_keylog_line + len, remaining, "\n");
+    if (written < 0 || (size_t) written >= remaining) {
+        return;
+    }
+    len += written;
     nss_keylog_line[len] = '\0';
 
     mbedtls_printf("\n");

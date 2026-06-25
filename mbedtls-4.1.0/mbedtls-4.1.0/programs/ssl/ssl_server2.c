@@ -3872,8 +3872,12 @@ data_exchange:
 
     /* If the format of the response changes, make sure there is enough
      * room in buf (buf_content_size calculation above). */
-    len = sprintf((char *) buf, HTTP_RESPONSE,
-                  mbedtls_ssl_get_ciphersuite(&ssl));
+    len = mbedtls_snprintf((char *) buf, buf_content_size + 1, HTTP_RESPONSE,
+                           mbedtls_ssl_get_ciphersuite(&ssl));
+    if (len < 0 || (size_t) len >= buf_content_size + 1) {
+        mbedtls_printf(" failed\n  ! mbedtls_snprintf encountered error or truncated output\n\n");
+        goto exit;
+    }
 
     /* Add padding to the response to reach opt.response_size in length */
     if (opt.response_size != DFL_RESPONSE_SIZE &&

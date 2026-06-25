@@ -291,8 +291,12 @@ int main(void)
         mbedtls_printf("pid %d: Start writing to client.\n", pid);
         fflush(stdout);
 
-        len = sprintf((char *) buf, HTTP_RESPONSE,
-                      mbedtls_ssl_get_ciphersuite(&ssl));
+        len = mbedtls_snprintf((char *) buf, sizeof(buf), HTTP_RESPONSE,
+                              mbedtls_ssl_get_ciphersuite(&ssl));
+        if (len < 0 || (size_t) len >= sizeof(buf)) {
+            mbedtls_printf("pid %d: snprintf error or truncated output\n\n", pid);
+            goto exit;
+        }
 
         while (cnt++ < 10) {
             while ((ret = mbedtls_ssl_write(&ssl, buf, len)) <= 0) {
