@@ -1,0 +1,186 @@
+/* BEGIN_HEADER */
+#include "mbedtls/ssl_ticket.h"
+#include <string.h>
+/* END_HEADER */
+
+/* BEGIN_DEPENDENCIES
+ * depends_on:MBEDTLS_SSL_TICKET_C
+ * END_DEPENDENCIES
+ */
+
+/* BEGIN_CASE */
+void ssl_ticket_init_free()
+{
+    mbedtls_ssl_ticket_context ctx;
+
+    mbedtls_ssl_ticket_init(&ctx);
+    mbedtls_ssl_ticket_free(&ctx);
+
+    goto exit;
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_ticket_free_null()
+{
+    mbedtls_ssl_ticket_free(NULL);
+
+    goto exit;
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_ticket_setup_aes_128_gcm()
+{
+    mbedtls_ssl_ticket_context ctx;
+    int ret;
+
+    mbedtls_ssl_ticket_init(&ctx);
+
+    USE_PSA_INIT();
+
+    ret = mbedtls_ssl_ticket_setup(&ctx,
+                                   PSA_ALG_GCM,
+                                   PSA_KEY_TYPE_AES,
+                                   128,
+                                   86400);
+    TEST_ASSERT(ret == 0);
+
+exit:
+    mbedtls_ssl_ticket_free(&ctx);
+    USE_PSA_DONE();
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_ticket_setup_aes_256_gcm()
+{
+    mbedtls_ssl_ticket_context ctx;
+    int ret;
+
+    mbedtls_ssl_ticket_init(&ctx);
+
+    USE_PSA_INIT();
+
+    ret = mbedtls_ssl_ticket_setup(&ctx,
+                                   PSA_ALG_GCM,
+                                   PSA_KEY_TYPE_AES,
+                                   256,
+                                   86400);
+    TEST_ASSERT(ret == 0);
+
+exit:
+    mbedtls_ssl_ticket_free(&ctx);
+    USE_PSA_DONE();
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_ticket_setup_bad_alg()
+{
+    mbedtls_ssl_ticket_context ctx;
+    int ret;
+
+    mbedtls_ssl_ticket_init(&ctx);
+
+    ret = mbedtls_ssl_ticket_setup(&ctx,
+                                   PSA_ALG_SHA_256,
+                                   PSA_KEY_TYPE_AES,
+                                   128,
+                                   86400);
+    TEST_ASSERT(ret == MBEDTLS_ERR_SSL_BAD_INPUT_DATA);
+
+exit:
+    mbedtls_ssl_ticket_free(&ctx);
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_ticket_setup_key_too_large()
+{
+    mbedtls_ssl_ticket_context ctx;
+    int ret;
+
+    mbedtls_ssl_ticket_init(&ctx);
+
+    ret = mbedtls_ssl_ticket_setup(&ctx,
+                                   PSA_ALG_GCM,
+                                   PSA_KEY_TYPE_AES,
+                                   512,
+                                   86400);
+    TEST_ASSERT(ret == MBEDTLS_ERR_SSL_BAD_INPUT_DATA);
+
+exit:
+    mbedtls_ssl_ticket_free(&ctx);
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_ticket_write_null_ctx()
+{
+    mbedtls_ssl_session session;
+    unsigned char buf[512];
+    size_t tlen;
+    uint32_t lifetime;
+    int ret;
+
+    mbedtls_ssl_session_init(&session);
+
+    ret = mbedtls_ssl_ticket_write(NULL, &session,
+                                   buf, buf + sizeof(buf),
+                                   &tlen, &lifetime);
+    TEST_ASSERT(ret == MBEDTLS_ERR_SSL_BAD_INPUT_DATA);
+
+exit:
+    mbedtls_ssl_session_free(&session);
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_ticket_parse_null_ctx()
+{
+    mbedtls_ssl_session session;
+    unsigned char buf[64];
+    int ret;
+
+    mbedtls_ssl_session_init(&session);
+    memset(buf, 0, sizeof(buf));
+
+    ret = mbedtls_ssl_ticket_parse(NULL, &session, buf, sizeof(buf));
+    TEST_ASSERT(ret == MBEDTLS_ERR_SSL_BAD_INPUT_DATA);
+
+exit:
+    mbedtls_ssl_session_free(&session);
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_ticket_parse_too_short()
+{
+    mbedtls_ssl_ticket_context ctx;
+    mbedtls_ssl_session session;
+    unsigned char buf[4];
+    int ret;
+
+    mbedtls_ssl_ticket_init(&ctx);
+    mbedtls_ssl_session_init(&session);
+
+    USE_PSA_INIT();
+
+    ret = mbedtls_ssl_ticket_setup(&ctx,
+                                   PSA_ALG_GCM,
+                                   PSA_KEY_TYPE_AES,
+                                   128,
+                                   86400);
+    TEST_ASSERT(ret == 0);
+
+    memset(buf, 0, sizeof(buf));
+    ret = mbedtls_ssl_ticket_parse(&ctx, &session, buf, sizeof(buf));
+    TEST_ASSERT(ret == MBEDTLS_ERR_SSL_BAD_INPUT_DATA);
+
+exit:
+    mbedtls_ssl_session_free(&session);
+    mbedtls_ssl_ticket_free(&ctx);
+    USE_PSA_DONE();
+}
+/* END_CASE */

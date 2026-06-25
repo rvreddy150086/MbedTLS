@@ -1,0 +1,29 @@
+SSL cookie init and free
+ssl_cookie_init_free
+
+SSL cookie setup
+ssl_cookie_setup
+
+SSL cookie set timeout 120
+ssl_cookie_set_timeout:120
+
+SSL cookie set timeout 0 (no expiration)
+ssl_cookie_set_timeout:0
+
+SSL cookie write - NULL context
+ssl_cookie_write_bad_args
+
+SSL cookie check - NULL context
+ssl_cookie_check_bad_args
+
+SSL cookie write-then-check roundtrip
+ssl_cookie_write_check_roundtrip
+
+SSL cookie check with different client ID
+ssl_cookie_check_wrong_client
+
+SSL cookie check with wrong length
+ssl_cookie_check_bad_length
+
+SSL cookie free NULL pointer
+ssl_cookie_free_null

@@ -1,0 +1,134 @@
+/* BEGIN_HEADER */
+#include "mbedtls/ssl_cache.h"
+#include "mbedtls/ssl.h"
+#include <string.h>
+/* END_HEADER */
+
+/* BEGIN_DEPENDENCIES
+ * depends_on:MBEDTLS_SSL_CACHE_C
+ * END_DEPENDENCIES
+ */
+
+/* BEGIN_CASE */
+void ssl_cache_init_free()
+{
+    mbedtls_ssl_cache_context cache;
+
+    mbedtls_ssl_cache_init(&cache);
+    mbedtls_ssl_cache_free(&cache);
+
+    /* Double free should be safe */
+    mbedtls_ssl_cache_free(&cache);
+
+    goto exit;
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_cache_set_max_entries(int max)
+{
+    mbedtls_ssl_cache_context cache;
+
+    mbedtls_ssl_cache_init(&cache);
+
+    mbedtls_ssl_cache_set_max_entries(&cache, max);
+
+    mbedtls_ssl_cache_free(&cache);
+
+    goto exit;
+}
+/* END_CASE */
+
+/* BEGIN_CASE depends_on:MBEDTLS_HAVE_TIME */
+void ssl_cache_set_timeout(int timeout)
+{
+    mbedtls_ssl_cache_context cache;
+
+    mbedtls_ssl_cache_init(&cache);
+
+    mbedtls_ssl_cache_set_timeout(&cache, timeout);
+    TEST_ASSERT(mbedtls_ssl_cache_get_timeout(&cache) == (timeout < 0 ? 0 : timeout));
+
+    mbedtls_ssl_cache_free(&cache);
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_cache_get_not_found()
+{
+    mbedtls_ssl_cache_context cache;
+    mbedtls_ssl_session session;
+    unsigned char session_id[32];
+    int ret;
+
+    mbedtls_ssl_cache_init(&cache);
+    mbedtls_ssl_session_init(&session);
+    memset(session_id, 0x42, sizeof(session_id));
+
+    ret = mbedtls_ssl_cache_get(&cache, session_id, 32, &session);
+    TEST_ASSERT(ret == MBEDTLS_ERR_SSL_CACHE_ENTRY_NOT_FOUND);
+
+    mbedtls_ssl_session_free(&session);
+    mbedtls_ssl_cache_free(&cache);
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_cache_remove_nonexistent()
+{
+    mbedtls_ssl_cache_context cache;
+    unsigned char session_id[32];
+    int ret;
+
+    mbedtls_ssl_cache_init(&cache);
+    memset(session_id, 0xAA, sizeof(session_id));
+
+    ret = mbedtls_ssl_cache_remove(&cache, session_id, 32);
+    TEST_ASSERT(ret == 0);
+
+    mbedtls_ssl_cache_free(&cache);
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_cache_set_max_entries_negative()
+{
+    mbedtls_ssl_cache_context cache;
+
+    mbedtls_ssl_cache_init(&cache);
+
+    mbedtls_ssl_cache_set_max_entries(&cache, -1);
+
+    mbedtls_ssl_cache_free(&cache);
+
+    goto exit;
+}
+/* END_CASE */
+
+/* BEGIN_CASE depends_on:MBEDTLS_HAVE_TIME */
+void ssl_cache_set_timeout_negative()
+{
+    mbedtls_ssl_cache_context cache;
+
+    mbedtls_ssl_cache_init(&cache);
+
+    mbedtls_ssl_cache_set_timeout(&cache, -1);
+    TEST_ASSERT(mbedtls_ssl_cache_get_timeout(&cache) == 0);
+
+    mbedtls_ssl_cache_free(&cache);
+}
+/* END_CASE */
+
+/* BEGIN_CASE depends_on:MBEDTLS_HAVE_TIME */
+void ssl_cache_timeout_zero()
+{
+    mbedtls_ssl_cache_context cache;
+
+    mbedtls_ssl_cache_init(&cache);
+
+    mbedtls_ssl_cache_set_timeout(&cache, 0);
+    TEST_ASSERT(mbedtls_ssl_cache_get_timeout(&cache) == 0);
+
+    mbedtls_ssl_cache_free(&cache);
+}
+/* END_CASE */
