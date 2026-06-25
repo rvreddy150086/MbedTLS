@@ -273,8 +273,12 @@ reset:
     mbedtls_printf("  > Write to client:");
     fflush(stdout);
 
-    len = sprintf((char *) buf, HTTP_RESPONSE,
-                  mbedtls_ssl_get_ciphersuite(&ssl));
+    len = mbedtls_snprintf((char *) buf, sizeof(buf), HTTP_RESPONSE,
+                           mbedtls_ssl_get_ciphersuite(&ssl));
+    if (len < 0 || (size_t) len >= sizeof(buf)) {
+        mbedtls_printf(" failed\n  ! mbedtls_snprintf encountered error or truncated output\n\n");
+        goto exit;
+    }
 
     while ((ret = mbedtls_ssl_write(&ssl, buf, len)) <= 0) {
         if (ret == MBEDTLS_ERR_NET_CONN_RESET) {

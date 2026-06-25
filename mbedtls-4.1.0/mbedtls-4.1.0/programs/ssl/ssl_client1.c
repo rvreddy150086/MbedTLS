@@ -130,9 +130,7 @@ int main(void)
 
     mbedtls_printf(" ok\n");
 
-    /* OPTIONAL is not optimal for security,
-     * but makes interop easier in this simplified example */
-    mbedtls_ssl_conf_authmode(&conf, MBEDTLS_SSL_VERIFY_OPTIONAL);
+    mbedtls_ssl_conf_authmode(&conf, MBEDTLS_SSL_VERIFY_REQUIRED);
     mbedtls_ssl_conf_ca_chain(&conf, &cacert, NULL);
     mbedtls_ssl_conf_dbg(&conf, my_debug, stdout);
 
@@ -192,7 +190,11 @@ int main(void)
     mbedtls_printf("  > Write to server:");
     fflush(stdout);
 
-    len = sprintf((char *) buf, GET_REQUEST);
+    len = mbedtls_snprintf((char *) buf, sizeof(buf), GET_REQUEST);
+    if (len < 0 || (size_t) len >= sizeof(buf)) {
+        mbedtls_printf(" failed\n  ! mbedtls_snprintf encountered error or truncated output\n\n");
+        goto exit;
+    }
 
     while ((ret = mbedtls_ssl_write(&ssl, buf, len)) <= 0) {
         if (ret != MBEDTLS_ERR_SSL_WANT_READ && ret != MBEDTLS_ERR_SSL_WANT_WRITE) {
