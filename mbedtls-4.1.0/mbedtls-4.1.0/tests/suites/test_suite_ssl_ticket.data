@@ -1,0 +1,29 @@
+SSL ticket init and free
+ssl_ticket_init_free
+
+SSL ticket free NULL pointer
+ssl_ticket_free_null
+
+SSL ticket setup AES-128-GCM
+depends_on:PSA_WANT_KEY_TYPE_AES:PSA_WANT_ALG_GCM
+ssl_ticket_setup_aes_128_gcm
+
+SSL ticket setup AES-256-GCM
+depends_on:PSA_WANT_KEY_TYPE_AES:PSA_WANT_ALG_GCM
+ssl_ticket_setup_aes_256_gcm
+
+SSL ticket setup bad algorithm (non-AEAD)
+ssl_ticket_setup_bad_alg
+
+SSL ticket setup key too large
+ssl_ticket_setup_key_too_large
+
+SSL ticket write with NULL context
+ssl_ticket_write_null_ctx
+
+SSL ticket parse with NULL context
+ssl_ticket_parse_null_ctx
+
+SSL ticket parse buffer too short
+depends_on:PSA_WANT_KEY_TYPE_AES:PSA_WANT_ALG_GCM
+ssl_ticket_parse_too_short

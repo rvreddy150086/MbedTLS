@@ -1,0 +1,32 @@
+SSL cache init and free
+ssl_cache_init_free
+
+SSL cache set max entries to 10
+ssl_cache_set_max_entries:10
+
+SSL cache set max entries to 0
+ssl_cache_set_max_entries:0
+
+SSL cache set max entries to 1
+ssl_cache_set_max_entries:1
+
+SSL cache set max entries to negative
+ssl_cache_set_max_entries_negative
+
+SSL cache set timeout 3600
+depends_on:MBEDTLS_HAVE_TIME
+ssl_cache_set_timeout:3600
+
+SSL cache set timeout 0
+depends_on:MBEDTLS_HAVE_TIME
+ssl_cache_timeout_zero
+
+SSL cache set timeout negative
+depends_on:MBEDTLS_HAVE_TIME
+ssl_cache_set_timeout_negative
+
+SSL cache get entry not found
+ssl_cache_get_not_found
+
+SSL cache remove nonexistent entry
+ssl_cache_remove_nonexistent

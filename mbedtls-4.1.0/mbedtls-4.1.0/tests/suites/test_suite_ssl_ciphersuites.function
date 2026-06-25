@@ -1,0 +1,159 @@
+/* BEGIN_HEADER */
+#include "mbedtls/ssl_ciphersuites.h"
+#include "mbedtls/ssl.h"
+#include <string.h>
+/* END_HEADER */
+
+/* BEGIN_DEPENDENCIES
+ * depends_on:MBEDTLS_SSL_TLS_C
+ * END_DEPENDENCIES
+ */
+
+/* BEGIN_CASE */
+void ssl_list_ciphersuites()
+{
+    const int *list;
+    int found_nonzero = 0;
+
+    list = mbedtls_ssl_list_ciphersuites();
+    TEST_ASSERT(list != NULL);
+
+    while (*list != 0) {
+        found_nonzero = 1;
+        list++;
+    }
+
+    TEST_ASSERT(found_nonzero == 1);
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_ciphersuite_from_id(int id, int expect_null)
+{
+    const mbedtls_ssl_ciphersuite_t *info;
+
+    info = mbedtls_ssl_ciphersuite_from_id(id);
+
+    if (expect_null) {
+        TEST_ASSERT(info == NULL);
+    } else {
+        TEST_ASSERT(info != NULL);
+        TEST_ASSERT(mbedtls_ssl_ciphersuite_get_id(info) == id);
+    }
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_ciphersuite_from_string(char *name, int expect_null)
+{
+    const mbedtls_ssl_ciphersuite_t *info;
+
+    info = mbedtls_ssl_ciphersuite_from_string(name);
+
+    if (expect_null) {
+        TEST_ASSERT(info == NULL);
+    } else {
+        TEST_ASSERT(info != NULL);
+        TEST_ASSERT(strcmp(mbedtls_ssl_ciphersuite_get_name(info), name) == 0);
+    }
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_ciphersuite_from_string_null()
+{
+    const mbedtls_ssl_ciphersuite_t *info;
+
+    info = mbedtls_ssl_ciphersuite_from_string(NULL);
+    (void) info;
+    TEST_ASSERT(info == NULL);
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_get_ciphersuite_name_unknown()
+{
+    const char *name;
+
+    name = mbedtls_ssl_get_ciphersuite_name(0xFFFF);
+    TEST_ASSERT(name != NULL);
+    TEST_ASSERT(strcmp(name, "unknown") == 0);
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_get_ciphersuite_id_unknown()
+{
+    int id;
+
+    id = mbedtls_ssl_get_ciphersuite_id("NON_EXISTENT_CIPHERSUITE_NAME");
+    TEST_ASSERT(id == 0);
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_ciphersuite_list_roundtrip()
+{
+    const int *list;
+    const mbedtls_ssl_ciphersuite_t *info;
+
+    list = mbedtls_ssl_list_ciphersuites();
+    TEST_ASSERT(list != NULL);
+
+    while (*list != 0) {
+        info = mbedtls_ssl_ciphersuite_from_id(*list);
+        TEST_ASSERT(info != NULL);
+
+        TEST_ASSERT(mbedtls_ssl_ciphersuite_get_id(info) == *list);
+
+        TEST_ASSERT(mbedtls_ssl_ciphersuite_get_name(info) != NULL);
+        TEST_ASSERT(strlen(mbedtls_ssl_ciphersuite_get_name(info)) > 0);
+
+        list++;
+    }
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_ciphersuite_name_id_roundtrip()
+{
+    const int *list;
+    const mbedtls_ssl_ciphersuite_t *info;
+    const mbedtls_ssl_ciphersuite_t *info2;
+
+    list = mbedtls_ssl_list_ciphersuites();
+
+    while (*list != 0) {
+        info = mbedtls_ssl_ciphersuite_from_id(*list);
+        TEST_ASSERT(info != NULL);
+
+        info2 = mbedtls_ssl_ciphersuite_from_string(
+            mbedtls_ssl_ciphersuite_get_name(info));
+        TEST_ASSERT(info2 != NULL);
+        TEST_ASSERT(mbedtls_ssl_ciphersuite_get_id(info2) == *list);
+
+        list++;
+    }
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_ciphersuite_get_cipher_key_bitlen()
+{
+    const int *list;
+    const mbedtls_ssl_ciphersuite_t *info;
+
+    list = mbedtls_ssl_list_ciphersuites();
+
+    while (*list != 0) {
+        info = mbedtls_ssl_ciphersuite_from_id(*list);
+        TEST_ASSERT(info != NULL);
+
+        /* Key bitlen should be a sane value (0 or positive multiple of 8) */
+        size_t bitlen = mbedtls_ssl_ciphersuite_get_cipher_key_bitlen(info);
+        TEST_ASSERT(bitlen % 8 == 0);
+
+        list++;
+    }
+}
+/* END_CASE */

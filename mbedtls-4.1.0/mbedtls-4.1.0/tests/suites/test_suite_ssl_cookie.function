@@ -1,0 +1,187 @@
+/* BEGIN_HEADER */
+#include "mbedtls/ssl_cookie.h"
+#include <string.h>
+/* END_HEADER */
+
+/* BEGIN_DEPENDENCIES
+ * depends_on:MBEDTLS_SSL_COOKIE_C
+ * END_DEPENDENCIES
+ */
+
+/* BEGIN_CASE */
+void ssl_cookie_init_free()
+{
+    mbedtls_ssl_cookie_ctx ctx;
+
+    mbedtls_ssl_cookie_init(&ctx);
+    mbedtls_ssl_cookie_free(&ctx);
+
+    goto exit;
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_cookie_setup()
+{
+    mbedtls_ssl_cookie_ctx ctx;
+    int ret;
+
+    mbedtls_ssl_cookie_init(&ctx);
+
+    USE_PSA_INIT();
+
+    ret = mbedtls_ssl_cookie_setup(&ctx);
+    TEST_ASSERT(ret == 0);
+
+exit:
+    mbedtls_ssl_cookie_free(&ctx);
+    USE_PSA_DONE();
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_cookie_set_timeout(int timeout)
+{
+    mbedtls_ssl_cookie_ctx ctx;
+
+    mbedtls_ssl_cookie_init(&ctx);
+
+    mbedtls_ssl_cookie_set_timeout(&ctx, (unsigned long) timeout);
+
+    mbedtls_ssl_cookie_free(&ctx);
+
+    goto exit;
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_cookie_write_bad_args()
+{
+    int ret;
+    unsigned char buf[64];
+    unsigned char *p = buf;
+    unsigned char *end = buf + sizeof(buf);
+    unsigned char cli_id[] = { 0x01, 0x02, 0x03, 0x04 };
+
+    ret = mbedtls_ssl_cookie_write(NULL, &p, end,
+                                   cli_id, sizeof(cli_id));
+    TEST_ASSERT(ret == MBEDTLS_ERR_SSL_BAD_INPUT_DATA);
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_cookie_check_bad_args()
+{
+    int ret;
+    unsigned char cookie[] = { 0x00, 0x00, 0x00, 0x00 };
+    unsigned char cli_id[] = { 0x01, 0x02, 0x03, 0x04 };
+
+    ret = mbedtls_ssl_cookie_check(NULL, cookie, sizeof(cookie),
+                                   cli_id, sizeof(cli_id));
+    TEST_ASSERT(ret == MBEDTLS_ERR_SSL_BAD_INPUT_DATA);
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_cookie_write_check_roundtrip()
+{
+    mbedtls_ssl_cookie_ctx ctx;
+    int ret;
+    unsigned char buf[64];
+    unsigned char *p = buf;
+    unsigned char *end = buf + sizeof(buf);
+    unsigned char cli_id[] = { 192, 168, 1, 100 };
+    size_t cookie_len;
+
+    mbedtls_ssl_cookie_init(&ctx);
+
+    USE_PSA_INIT();
+
+    ret = mbedtls_ssl_cookie_setup(&ctx);
+    TEST_ASSERT(ret == 0);
+
+    ret = mbedtls_ssl_cookie_write(&ctx, &p, end,
+                                   cli_id, sizeof(cli_id));
+    TEST_ASSERT(ret == 0);
+
+    cookie_len = (size_t) (p - buf);
+    TEST_ASSERT(cookie_len > 0);
+
+    ret = mbedtls_ssl_cookie_check(&ctx, buf, cookie_len,
+                                   cli_id, sizeof(cli_id));
+    TEST_ASSERT(ret == 0);
+
+exit:
+    mbedtls_ssl_cookie_free(&ctx);
+    USE_PSA_DONE();
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_cookie_check_wrong_client()
+{
+    mbedtls_ssl_cookie_ctx ctx;
+    int ret;
+    unsigned char buf[64];
+    unsigned char *p = buf;
+    unsigned char *end = buf + sizeof(buf);
+    unsigned char cli_id_a[] = { 192, 168, 1, 100 };
+    unsigned char cli_id_b[] = { 192, 168, 1, 200 };
+    size_t cookie_len;
+
+    mbedtls_ssl_cookie_init(&ctx);
+
+    USE_PSA_INIT();
+
+    ret = mbedtls_ssl_cookie_setup(&ctx);
+    TEST_ASSERT(ret == 0);
+
+    ret = mbedtls_ssl_cookie_write(&ctx, &p, end,
+                                   cli_id_a, sizeof(cli_id_a));
+    TEST_ASSERT(ret == 0);
+
+    cookie_len = (size_t) (p - buf);
+
+    ret = mbedtls_ssl_cookie_check(&ctx, buf, cookie_len,
+                                   cli_id_b, sizeof(cli_id_b));
+    TEST_ASSERT(ret != 0);
+
+exit:
+    mbedtls_ssl_cookie_free(&ctx);
+    USE_PSA_DONE();
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_cookie_check_bad_length()
+{
+    mbedtls_ssl_cookie_ctx ctx;
+    int ret;
+    unsigned char cookie[] = { 0x00, 0x00, 0x00, 0x00 };
+    unsigned char cli_id[] = { 192, 168, 1, 100 };
+
+    mbedtls_ssl_cookie_init(&ctx);
+
+    USE_PSA_INIT();
+
+    ret = mbedtls_ssl_cookie_setup(&ctx);
+    TEST_ASSERT(ret == 0);
+
+    ret = mbedtls_ssl_cookie_check(&ctx, cookie, sizeof(cookie),
+                                   cli_id, sizeof(cli_id));
+    TEST_ASSERT(ret != 0);
+
+exit:
+    mbedtls_ssl_cookie_free(&ctx);
+    USE_PSA_DONE();
+}
+/* END_CASE */
+
+/* BEGIN_CASE */
+void ssl_cookie_free_null()
+{
+    mbedtls_ssl_cookie_free(NULL);
+
+    goto exit;
+}
+/* END_CASE */
